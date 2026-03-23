@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GREEN-API Task</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 0; padding: 40px; background-color: #f4f6f9; }
+        .app-container { display: flex; background: white; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); max-width: 950px; margin: 0 auto; overflow: hidden; min-height: 550px; border: 1px solid #e0e0e0; }
+        .left-panel { padding: 30px; width: 350px; display: flex; flex-direction: column; gap: 30px; border-right: 1px solid #e0e0e0; }
+        .right-panel { padding: 30px; flex: 1; display: flex; flex-direction: column; background-color: #fafafa; }
+        .input-group { display: flex; flex-direction: column; gap: 10px; }
+        input[type="text"], textarea { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; font-size: 14px; }
+        button { padding: 10px; border: 1px solid #ccc; background-color: #f8f9fa; border-radius: 4px; cursor: pointer; transition: 0.2s; }
+        button:hover { background-color: #e2e6ea; }
+        #responseArea { flex: 1; font-family: monospace; border: 1px solid #ccc; border-radius: 4px; padding: 15px; resize: none; }
+    </style>
+</head>
+<body>
+<div class="app-container">
+    <div class="left-panel">
+        <div class="input-group">
+            <input type="text" id="idInstance" placeholder="idInstance">
+            <input type="text" id="apiTokenInstance" placeholder="ApiTokenInstance">
+        </div>
+        <div class="input-group">
+            <button onclick="getSettings()">getSettings</button>
+            <button onclick="getStateInstance()">getStateInstance</button>
+        </div>
+        <div class="input-group">
+            <input type="text" id="chatIdMessage" placeholder="77771234567">
+            <textarea id="messageText" rows="3" placeholder="Hello World!"></textarea>
+            <button onclick="sendMessage()">sendMessage</button>
+        </div>
+        <div class="input-group">
+            <input type="text" id="chatIdFile" placeholder="77771234567">
+            <input type="text" id="fileUrl" placeholder="Загрузка URL...">
+            <button onclick="sendFileByUrl()">sendFileByUrl</button>
+        </div>
+    </div>
+    <div class="right-panel">
+        <div style="font-weight:bold; margin-bottom:10px;">Ответ:</div>
+        <textarea id="responseArea" readonly></textarea>
+    </div>
+</div>
+
+<script>
+    // 1. sendFileByUrl placeholder
+    document.addEventListener("DOMContentLoaded", () => {
+        const fileUrlInput = document.getElementById("fileUrl");
+        fileUrlInput.value = `${window.location.origin}/static/image.png`;
+    });
+
+    // 2. API
+    function getCredentials() {
+        const idInstance = document.getElementById('idInstance').value.trim();
+        const apiTokenInstance = document.getElementById('apiTokenInstance').value.trim();
+        if (!idInstance || !apiTokenInstance) { alert('Заполните idInstance и ApiTokenInstance'); return null; }
+        
+        let host = 'https://api.greenapi.com';
+        if (idInstance.length >= 4) { host = `https://${idInstance.substring(0, 4)}.api.green-api.com`; }
+        return { idInstance, apiTokenInstance, host };
+    }
+
+    function displayResponse(data) {
+        document.getElementById('responseArea').value = typeof data === 'object' ? JSON.stringify(data, null, 4) : data;
+    }
+
+    async function callApi(method, httpMethod, body = null) {
+        const creds = getCredentials();
+        if (!creds) return;
+        const url = `${creds.host}/waInstance${creds.idInstance}/${method}/${creds.apiTokenInstance}`;
+        const options = { method: httpMethod, headers: {} };
+        if (body) {
+            options.headers['Content-Type'] = 'application/json';
+            options.body = JSON.stringify(body);
+        }
+        try {
+            const res = await fetch(url, options);
+            displayResponse(await res.json());
+        } catch (err) { displayResponse(`Ошибка: ${err.message}`); }
+    }
+
+    function getSettings() { callApi('getSettings', 'GET'); }
+    function getStateInstance() { callApi('getStateInstance', 'GET'); }
+    function sendMessage() {
+        const chatId = document.getElementById('chatIdMessage').value.trim();
+        if (!chatId) return alert('Введите номер');
+        callApi('sendMessage', 'POST', { chatId: chatId.includes('@') ? chatId : `${chatId}@c.us`, message: document.getElementById('messageText').value });
+    }
+    function sendFileByUrl() {
+        const chatId = document.getElementById('chatIdFile').value.trim();
+        const urlFile = document.getElementById('fileUrl').value.trim();
+        if (!chatId || !urlFile) return alert('Введите номер и URL');
+        let fileName = urlFile.split('/').pop().split('?')[0] || 'file.png';
+        callApi('sendFileByUrl', 'POST', { chatId: chatId.includes('@') ? chatId : `${chatId}@c.us`, urlFile, fileName });
+    }
+</script>
+</body>
+</html>
